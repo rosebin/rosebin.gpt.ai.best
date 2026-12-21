@@ -1,0 +1,16 @@
+{
+  "name": "판타지타운 공지",
+  "short_name": "판타지타운 공지",
+  "description": "판타지타운 길드 공지 확인 페이지",
+  "lang": "ko",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#171208",
+  "theme_color": "#171208",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
