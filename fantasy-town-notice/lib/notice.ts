@@ -5,6 +5,7 @@ export function parseNotice(body: Record<string, unknown>) {
   const category = ["notice", "event", "guild", "urgent"].includes(String(body.category)) ? String(body.category) : "notice";
   return {
     category, theme,
+    published: body.published === true,
     badge: str(body.badge, 30) || "공지",
     title: str(body.title, 120),
     subtitle: str(body.subtitle, 200),

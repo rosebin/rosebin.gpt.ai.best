@@ -673,3 +673,13 @@ body[data-role=guest] .masthead:before{content:"";display:block;background:url(/
 .login-wrap{padding:clamp(19px,5vw,32px);border:1px solid white;background:#fffefaed;box-shadow:0 18px 50px #5538541c,0 3px 8px #75422509;border-radius:26px}
 .login-tabs{padding:5px;border-radius:16px;background:#f3efe9;margin-bottom:22px}.login-tabs button{border:0;background:transparent;font-weight:750}.login-tabs button[aria-pressed=true]{background:#fff;color:#392954;box-shadow:0 2px 7px #493a4521}.login-wrap .field input{height:50px;border-radius:13px;background:white;font-size:16px;padding:0 14px}.login-wrap .btn-primary{background:linear-gradient(110deg,#302744,#4c3969);border:0;color:#fff8e6;height:52px;border-radius:14px;font-size:17px;font-weight:750;box-shadow:0 6px 14px #35204222}.login-wrap .hint{font-size:13px;text-align:center;margin-bottom:0}.login-wrap label{font-weight:700}.stack{margin-top:18px}.panel,.layout>*{min-width:0}.card{overflow-wrap:anywhere}
 #access,.visibility{text-align:center;margin:0 auto 22px}#access .login-wrap{text-align:left}.settings{display:block;margin:14px auto 22px}.publish{display:flex;align-items:center;gap:9px;background:#f6f0e7;padding:14px;border-radius:12px;margin-bottom:20px;font-size:14px;word-break:keep-all}.publish input{width:20px;height:20px;accent-color:#564067;flex:none}.panel .error-text{color:#a22332;font-weight:650}.visibility{color:#664d2c;font-size:14px}.actions button{min-height:46px;word-break:keep-all}#passwords h2{margin-bottom:18px}#passwords [role=status]{color:#195f46}
+/* v2 추가: 카톡 안내, 이미지 보기, 직접 복사, 확인 상자 */
+.kakao-banner{display:flex;align-items:center;gap:10px;max-width:640px;margin:0 auto 14px;padding:10px 12px 10px 16px;border-radius:14px;background:#fff4dc;border:1px solid #ecd6a8;color:#5c4320;font-size:14px;word-break:keep-all}
+.kakao-banner button{margin-left:auto;flex:none;width:32px;height:32px;border-radius:50%;border:0;background:transparent;color:#8a6a3a;font-size:20px}
+.locked-note{max-width:520px;margin:0 auto 14px;padding:12px 16px;border-radius:14px;background:#f3eefb;color:#4b3a66;font-weight:700;word-break:keep-all}
+.image-overlay{position:fixed;inset:0;z-index:120;background:#1b1426e6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;color:#fff8e6;text-align:center}
+.image-overlay img{max-width:min(92vw,520px);max-height:72vh;border-radius:14px;box-shadow:0 12px 40px #0008;-webkit-touch-callout:default}
+.overlay-panel{position:fixed;bottom:12px;left:5%;width:90%;z-index:110}
+.overlay-panel textarea{width:100%;margin:10px 0}
+.confirm-box{text-align:center}.confirm-box .field{text-align:left}
+.confirm-box.done{background:#f1f8f3;border-color:#cfe6d7}.confirm-box.done h2{color:#1d6b45}

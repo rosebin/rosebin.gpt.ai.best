@@ -19,7 +19,11 @@ export async function GET(req: NextRequest) {
     for (const r of [notices, comments, confirmations, roster]) {
       if (r.error) throw new Error(r.error.message);
     }
-    return json({ notices: notices.data, comments: comments.data, confirmations: confirmations.data, roster: roster.data });
+    if (s.role === "admin")
+      return json({ notices: notices.data, comments: comments.data, confirmations: confirmations.data, roster: roster.data });
+    // 길드원은 자기 확인 기록만 본다 (누가 확인했는지는 관리자만)
+    const mine = <T extends { nickname: string }>(rows: T[] | null) => (rows ?? []).filter((r) => r.nickname === s.nickname);
+    return json({ notices: notices.data, comments: mine(comments.data), confirmations: mine(confirmations.data), roster: [] });
   } catch (e) { return fail(e instanceof Error ? e.message : "조회 실패", 500); }
 }
 

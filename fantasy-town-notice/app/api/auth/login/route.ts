@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createSessionToken, verifyPassword, SESSION_COOKIE, sessionCookieOptions } from "@/lib/auth";
 import { ensureSettings, supabaseAdmin } from "@/lib/db";
 import { checkOrigin, clientIp, fail, readJson, str } from "@/lib/http";
+import { ADMIN_NAME, guildNicknameProblem } from "@/lib/rules";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,7 +14,7 @@ export async function POST(req: NextRequest) {
   const body = await readJson(req); if (!body) return fail("요청 형식이 올바르지 않아요.");
   const mode = body.mode === "admin" ? "admin" : body.mode === "guild" ? "guild" : null;
   const password = typeof body.password === "string" ? body.password : "";
-  const nickname = mode === "admin" ? "도달" : str(body.nickname, 30);
+  const nickname = mode === "admin" ? ADMIN_NAME : str(body.nickname, 30);
   if (!mode || !password || password.length > 200) return fail("비밀번호를 입력해 주세요.");
   if (mode === "guild" && !nickname) return fail("닉네임을 입력해 주세요.");
 
@@ -34,6 +35,13 @@ export async function POST(req: NextRequest) {
       await db.from("login_attempts").delete().lt("created_at", new Date(Date.now() - 86400_000).toISOString());
     }
     if (!ok) return fail(mode === "admin" ? "관리자 비밀번호가 맞지 않아요." : "길드 공용 비밀번호가 맞지 않아요.", 401);
+
+    if (mode === "guild") {
+      const { data: roster, error: rosterError } = await db.from("roster").select("nickname");
+      if (rosterError) throw new Error(rosterError.message);
+      const problem = guildNicknameProblem(nickname, (roster ?? []).map((r) => r.nickname as string));
+      if (problem) return fail(problem, 403);
+    }
 
     const res = NextResponse.json({ role: mode, nickname });
     res.cookies.set(SESSION_COOKIE, createSessionToken(mode, nickname), sessionCookieOptions());

@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { hashPassword, verifyPassword } from "@/lib/auth";
 import { ensureSettings, supabaseAdmin } from "@/lib/db";
 import { checkOrigin, fail, isResponse, json, readJson, requireAdmin } from "@/lib/http";
+import { passwordProblem } from "@/lib/rules";
 export const runtime = "nodejs"; export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
@@ -11,7 +12,7 @@ export async function POST(req: NextRequest) {
   const target = body.target === "guild" ? "guild" : "admin";
   const current = typeof body.current === "string" ? body.current : "";
   const next = typeof body.next === "string" ? body.next : "";
-  if (next.length < 4 || next.length > 200) return fail("새 비밀번호는 4자 이상으로 정해 주세요.");
+  const problem = passwordProblem(next); if (problem) return fail(problem);
   try {
     const settings = await ensureSettings();
     if (!(await verifyPassword(current, settings.admin_password_hash)))

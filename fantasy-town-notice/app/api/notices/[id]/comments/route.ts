@@ -14,6 +14,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const db = supabaseAdmin();
   const { data: notice } = await db.from("notices").select("id").eq("id", id).maybeSingle();
   if (!notice) return fail("공지를 찾을 수 없어요.", 404);
+  if (s.role === "guild") {
+    // 길드원은 공지마다 한 번만 확인 (중복 댓글 방지)
+    const { data: already } = await db.from("confirmations").select("notice_id")
+      .eq("notice_id", id).eq("nickname", s.nickname).maybeSingle();
+    if (already) return fail("이미 확인한 공지예요.", 409);
+  }
   const { data: comment, error } = await db.from("comments")
     .insert({ notice_id: id, nickname: s.nickname, body: text }).select("*").single();
   if (error) return fail(error.message, 500);

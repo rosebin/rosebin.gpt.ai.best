@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { hashPassword, verifyPassword, createSessionToken, verifySessionToken } from "../lib/auth";
 import { parseNotice } from "../lib/notice";
+import { guildNicknameProblem, passwordProblem } from "../lib/rules";
 process.env.SESSION_SECRET = "test-secret-at-least-32-characters-long!!";
 
 test("비밀번호 해시/검증", async () => {
@@ -35,4 +36,24 @@ test("공지 입력 검증: 테마/카테고리 화이트리스트와 길이 제
   assert.equal(n.category, "notice");
   assert.equal(n.body.length, 4000);
   assert.equal(parseNotice({}).title, "");
+});
+
+test("공개 여부: true일 때만 공개", () => {
+  assert.equal(parseNotice({ title: "a", published: true }).published, true);
+  assert.equal(parseNotice({ title: "a", published: "true" }).published, false);
+  assert.equal(parseNotice({ title: "a" }).published, false);
+});
+
+test("새 비밀번호 규칙: 8~128자", () => {
+  assert.notEqual(passwordProblem("1234567"), null);
+  assert.equal(passwordProblem("12345678"), null);
+  assert.notEqual(passwordProblem("x".repeat(129)), null);
+});
+
+test("길드원 닉네임: 명단 있으면 명단만, 관리자 이름 사칭 금지", () => {
+  assert.equal(guildNicknameProblem("아무개", []), null);           // 명단 비었을 때는 허용
+  assert.notEqual(guildNicknameProblem("도달", []), null);          // 관리자 이름 금지
+  assert.equal(guildNicknameProblem("rosebin", ["rosebin", "길드원2"]), null);
+  assert.notEqual(guildNicknameProblem("사칭러", ["rosebin"]), null);
+  assert.notEqual(guildNicknameProblem("", ["rosebin"]), null);
 });

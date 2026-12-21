@@ -64,3 +64,6 @@ alter table public.roster enable row level security;
 alter table public.comments enable row level security;
 alter table public.confirmations enable row level security;
 alter table public.login_attempts enable row level security;
+
+-- v2: 공개 공지(로그인 없이 열람) 여부. 기존 DB에도 다시 실행하면 칸만 추가됨.
+alter table public.notices add column if not exists published boolean not null default false;
