@@ -9,7 +9,7 @@ interface Me { role: Role | null; nickname: string | null; }
 interface Data { notices: Notice[]; comments: NoticeComment[]; confirmations: Confirmation[]; roster: RosterMember[]; }
 
 const PRESETS: Record<string, Partial<Notice>> = {
-  notice: { category: "notice", badge: "공지", title: "공지사항 안내", subtitle: "길드원 여러분께 알려드립니다", body: "아래 내용을 확인해 주세요.\n확인하신 분은 댓글로 알려 주세요.", when_text: "", who_text: "길드원 전원", where_text: "", reward: "", note: "", cta: "확인 완료 댓글 남기기" },
+  notice: { category: "notice", badge: "공지", title: "공지사항 안내", subtitle: "길드원 여러분께 알려드립니다", body: "아래 내용을 확인해 주세요.\n다 읽으셨으면 아래 버튼을 눌러 주세요.", when_text: "", who_text: "길드원 전원", where_text: "", reward: "", note: "", cta: "확인했어요" },
   event: { category: "event", badge: "이벤트 공지", title: "특별 이벤트 개최", subtitle: "참여하고 보상 받아 가세요", body: "판타지타운 길드원만을 위한 특별 이벤트를 준비했습니다.\n기간 안에 참여하시면 누구나 보상을 받으실 수 있어요.", when_text: "", who_text: "길드원 전원", where_text: "오픈채팅방 이벤트 게시글에 참여 댓글 작성", reward: "", note: "보상은 이벤트 종료 후 순차적으로 지급됩니다.", cta: "이벤트 참여하기" },
   guild: { category: "guild", badge: "길드 공지", title: "길드전 참여 안내", subtitle: "함께 싸울 길드원을 모집합니다", body: "이번 길드전에 함께할 길드원을 모집합니다.\n전투력이 낮아도 괜찮아요, 참여 자체가 큰 힘이 됩니다.", when_text: "", who_text: "길드원 전원", where_text: "", reward: "", note: "", cta: "길드전 신청하기" },
   urgent: { category: "urgent", badge: "긴급 공지", title: "긴급 점검 안내", subtitle: "잠시 접속이 어려울 수 있습니다", body: "긴급 점검으로 인해 잠시 게임 접속이 어려울 수 있습니다.\n점검 종료 후 바로 공지로 알려드리겠습니다.", when_text: "", who_text: "길드원 전원", where_text: "", reward: "", note: "", cta: "확인했습니다" },
@@ -29,7 +29,7 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 const fmtTime = (iso: string) =>
   new Intl.DateTimeFormat("ko-KR", { month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(iso));
 
-function noticeText(n: Notice): string {
+function noticeText(n: Notice, url?: string): string {
   const lines = [`[${n.badge}] ${n.title}`];
   if (n.subtitle) lines.push(n.subtitle);
   if (n.body) lines.push("", n.body);
@@ -40,6 +40,7 @@ function noticeText(n: Notice): string {
   if (n.reward) info.push(`보상·점수: ${n.reward}`);
   if (info.length) lines.push("", ...info);
   if (n.note) lines.push("", n.note);
+  if (url) lines.push("", `▶ 공지 확인하기: ${url}`);
   lines.push("", `— ${n.sign}`);
   return lines.join("\n");
 }
@@ -56,6 +57,7 @@ function Crest({ className }: { className?: string }) {
 
 const isKakaoInApp = () => typeof navigator !== "undefined" && /KAKAOTALK/i.test(navigator.userAgent);
 const errMsg = (e: unknown, fallback: string) => (e instanceof Error && e.message ? e.message : fallback);
+const DEFAULT_COMMENT = "확인했습니다.";
 const noticeUrl = (id: string) => `${location.origin}/?notice=${encodeURIComponent(id)}`;
 
 export default function Page() {
@@ -73,6 +75,10 @@ export default function Page() {
   const [copyFallback, setCopyFallback] = useState("");
   const [imageView, setImageView] = useState("");
   const [kakao, setKakao] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [doneSheet, setDoneSheet] = useState(false);
+  const pendingConfirm = useRef("");      // 로그인 전에 확인 버튼을 누른 공지 ID
+  const confirmLock = useRef(false);      // 연달아 눌러도 한 번만 보내기
   const cardRef = useRef<HTMLElement>(null);
   const loadSeq = useRef(0);
 
@@ -121,25 +127,56 @@ export default function Page() {
   // 로그인 안 한 사람이 길드 전용 공지 링크로 들어온 경우
   const lockedLink = !!me && !me.role && !!data && !!wantedId && !data.notices.some((n) => n.id === wantedId);
 
-  function openLogin() {
-    setShowLogin(true);
-    requestAnimationFrame(() => document.getElementById("access")?.scrollIntoView({ block: "center" }));
+  function closeLogin() { setShowLogin(false); setError(""); pendingConfirm.current = ""; }
+
+  /** 카드 가운데 버튼: 한 번 누르면 바로 확인 완료 */
+  async function confirmNotice(id: string) {
+    if (confirmLock.current) return;
+    confirmLock.current = true; setConfirming(true);
+    await run(async () => {
+      try { await api(`/api/notices/${id}/comments`, { method: "POST", body: JSON.stringify({ body: DEFAULT_COMMENT }) }); }
+      catch (e) {
+        // 다른 기기에서 이미 확인했으면 실패가 아니라 완료로 보여 준다
+        const d = await load();
+        if (!d.confirmations.some((c) => c.notice_id === id)) throw e;
+      }
+      await load(); setDoneSheet(true);
+    }, "확인 표시에 실패했어요. 다시 눌러 주세요.");
+    confirmLock.current = false; setConfirming(false);
+  }
+  function pressCta() {
+    if (!selected) return;
+    if (isAdmin) { document.getElementById("confirm-status")?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+    if (!me?.role) { pendingConfirm.current = selected.id; setError(""); setShowLogin(true); return; }
+    if (myConfirmation) { setDoneSheet(true); return; }
+    confirmNotice(selected.id);
+  }
+  async function sendWord(word: string) {
+    if (!selected) return;
+    await api(`/api/notices/${selected.id}/comments`, { method: "PATCH", body: JSON.stringify({ body: word }) });
+    await load(); setDoneSheet(false); showToast("한마디를 전달했어요.");
   }
 
   async function login(mode: Role, nickname: string, password: string) {
     setBusy(true); setError("");
     try {
       const m = await api<Me>("/api/auth/login", { method: "POST", body: JSON.stringify({ mode, nickname, password }) });
+      const pending = pendingConfirm.current; pendingConfirm.current = "";
       setMe(m); setShowLogin(false);
-      if (wantedId) setSelectedId(wantedId);
-      await load();
+      if (pending || wantedId) setSelectedId(pending || wantedId);
+      const d = await load();
+      if (pending && m.role === "guild") { // 확인 버튼을 누르고 로그인한 경우: 확인까지 이어서
+        if (d.confirmations.some((c) => c.notice_id === pending)) setDoneSheet(true);
+        else await confirmNotice(pending);
+        return;
+      }
       showToast(mode === "admin" ? "관리자 도달로 로그인했어요." : `${m.nickname}님, 환영해요.`);
     } catch (e) { setError(errMsg(e, "로그인에 실패했어요.")); }
     finally { setBusy(false); }
   }
   async function logout() {
     await api("/api/auth/logout", { method: "POST", body: "{}" }).catch(() => {});
-    setMe({ role: null, nickname: null }); setData(null); setEditing(false); setShowLogin(false); setError("");
+    setMe({ role: null, nickname: null }); setData(null); setEditing(false); setShowLogin(false); setDoneSheet(false); setError("");
     await load(true).catch(() => {});
   }
 
@@ -171,7 +208,10 @@ export default function Page() {
   async function makePng(): Promise<string> {
     if (!cardRef.current) throw new Error("카드를 찾을 수 없어요.");
     await document.fonts.ready;
-    return toPng(cardRef.current, { pixelRatio: 3, cacheBust: true });
+    const card = cardRef.current;
+    card.classList.add("exporting"); // 이미지에서는 눌리지 않으니 버튼 모양을 빼고 안내 글만 넣는다
+    try { return await toPng(card, { pixelRatio: 3, cacheBust: true }); }
+    finally { card.classList.remove("exporting"); }
   }
   async function savePng() {
     if (!preview) return;
@@ -186,13 +226,13 @@ export default function Page() {
   }
   async function share() {
     if (!preview) return;
-    const text = noticeText(preview);
+    const text = noticeText(preview, editing ? undefined : noticeUrl(preview.id));
     try {
       const url = await makePng();
       const blob = await (await fetch(url)).blob();
       const file = new File([blob], `공지카드-${preview.title || "공지"}.png`, { type: "image/png" });
       if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], text }); return; }
-      if (navigator.share) { await navigator.share({ title: preview.title, text, url: editing ? undefined : noticeUrl(preview.id) }); return; }
+      if (navigator.share) { await navigator.share({ title: preview.title, text }); return; }
       throw new Error("share unsupported");
     } catch (e) {
       if (e instanceof DOMException && e.name === "AbortError") return;
@@ -228,9 +268,9 @@ export default function Page() {
       {!me.role && (
         <div id="access">
           {lockedLink && <p className="locked-note">길드원 전용 공지예요. 로그인하면 볼 수 있어요.</p>}
-          {showLogin || lockedLink || !data?.notices.length
+          {lockedLink || !data?.notices.length
             ? <LoginForm busy={busy} error={error} onLogin={login} />
-            : <button type="button" className="btn-dark" onClick={openLogin}>길드원 · 관리자 로그인</button>}
+            : <button type="button" className="btn-dark" onClick={() => { setError(""); setShowLogin(true); }}>길드원 · 관리자 로그인</button>}
         </div>
       )}
 
@@ -272,14 +312,16 @@ export default function Page() {
                   {isAdmin && !editing && (
                     <p className="visibility">{preview.published ? "공개 공지 · 로그인 없이 열람 가능" : "길드 전용 · 로그인 필요"}</p>
                   )}
-                  <NoticeCard ref={cardRef} notice={preview} />
-                  <div className="actions" style={{ justifyContent: "center" }}>
+                  <NoticeCard ref={cardRef} notice={preview}
+                    onCta={editing ? undefined : pressCta} busy={confirming}
+                    doneAt={!editing && me.role === "guild" ? myConfirmation?.confirmed_at : undefined}
+                    word={comments[0] && comments[0].body !== DEFAULT_COMMENT ? comments[0].body : ""} />
+                  <div className={`actions${isAdmin ? "" : " quiet"}`} style={{ justifyContent: "center" }}>
                     {!editing && <button type="button" className="btn-primary" onClick={() => copy(noticeUrl(preview.id), "공지 링크를 복사했어요. 카톡에 붙여넣어 주세요.")}>공지 링크 복사</button>}
                     <button type="button" className="btn-dark" onClick={share}>공유</button>
                     <button type="button" className="btn-dark" onClick={savePng}>이미지 저장</button>
-                    <button type="button" className="btn-ghost" onClick={() => copy(noticeText(preview), "공지 텍스트를 복사했어요. 카카오톡에 붙여넣으세요.")}>텍스트 복사</button>
+                    <button type="button" className="btn-ghost" onClick={() => copy(noticeText(preview, editing ? undefined : noticeUrl(preview.id)), "공지 텍스트를 복사했어요. 카카오톡에 붙여넣으세요.")}>텍스트 복사</button>
                   </div>
-                  {!me.role && <button type="button" className="btn-primary settings" onClick={openLogin}>로그인하고 확인 표시하기</button>}
                 </>
               ) : (
                 !lockedLink && <section className="panel"><p className="empty">아직 표시할 공지가 없어요.{isAdmin ? " ‘새 공지 쓰기’를 눌러 첫 공지를 올려 주세요." : ""}</p></section>
@@ -287,23 +329,9 @@ export default function Page() {
             </div>
           </div>
 
-          {me.role === "guild" && selected && !editing && (
-            <div className="stack" style={{ maxWidth: 640, marginLeft: "auto", marginRight: "auto" }}>
-              <ConfirmBox
-                key={selected.id}
-                mine={myConfirmation}
-                myComment={comments[0]?.body}
-                onSubmit={(body) => run(async () => {
-                  await api(`/api/notices/${selected.id}/comments`, { method: "POST", body: JSON.stringify({ body }) });
-                  await load(); showToast("확인 완료! 관리자에게 전달됐어요.");
-                }, "확인 표시에 실패했어요. 다시 눌러 주세요.")}
-              />
-            </div>
-          )}
-
           {isAdmin && selected && !editing && (
             <div className="stack" style={{ maxWidth: 860, marginLeft: "auto", marginRight: "auto" }}>
-              <section className="panel" aria-label="확인 현황">
+              <section id="confirm-status" className="panel" aria-label="확인 현황">
                 <h2>확인 현황</h2>
                 <p className="hint">확인 {confirmedRoster.length + confirmedOthers.length}명 · 미확인 {unconfirmed.length}명 (길드 명단 {rosterNames.length}명 기준) · 이 현황은 관리자만 볼 수 있어요.</p>
                 <div className="stats-grid">
@@ -337,6 +365,19 @@ export default function Page() {
             </div>
           )}
         </>
+      )}
+
+      {showLogin && !me.role && !lockedLink && !!data?.notices.length && (
+        <Sheet label="로그인" onClose={closeLogin}>
+          <h2 className="sheet-title">{pendingConfirm.current ? "로그인하면 바로 확인돼요" : "로그인"}</h2>
+          <LoginForm busy={busy} error={error} onLogin={login} />
+        </Sheet>
+      )}
+
+      {doneSheet && me.role === "guild" && selected && (
+        <DoneSheet sign={selected.sign} at={myConfirmation?.confirmed_at}
+          word={comments[0] && comments[0].body !== DEFAULT_COMMENT ? comments[0].body : ""}
+          onSend={sendWord} onClose={() => setDoneSheet(false)} />
       )}
 
       {copyFallback && (
@@ -401,7 +442,9 @@ function LoginForm({ busy, error, onLogin }: { busy: boolean; error: string; onL
   );
 }
 
-const NoticeCard = ({ notice, ref }: { notice: Notice; ref: React.Ref<HTMLElement> }) => (
+const NoticeCard = ({ notice, ref, onCta, busy, doneAt, word }: {
+  notice: Notice; ref: React.Ref<HTMLElement>; onCta?: () => void; busy?: boolean; doneAt?: string; word?: string;
+}) => (
   <article className="card" data-theme={notice.theme} ref={ref} aria-label="공지 카드">
     <span className="badge"><i /><span>{notice.badge}</span><i /></span>
     <Crest className="crest" />
@@ -420,7 +463,20 @@ const NoticeCard = ({ notice, ref }: { notice: Notice; ref: React.Ref<HTMLElemen
       <div className="reward"><span className="r-label">보상 · 점수</span><span className="r-value">{notice.reward}</span></div>
     )}
     {notice.note && <p className="note" style={{ whiteSpace: "pre-line" }}>{notice.note}</p>}
-    {notice.cta && <div className="cta">{notice.cta}</div>}
+    <div className="cta-area">
+      <button type="button" className={`cta${doneAt ? " done" : ""}`} disabled={!onCta || busy} aria-busy={busy} onClick={onCta}>
+        {busy ? <><i className="spin" aria-hidden="true" />확인하는 중…</>
+          : doneAt ? <><CheckMark />확인 완료</>
+          : notice.cta || "확인했어요"}
+      </button>
+      {doneAt && (
+        <p className="cta-note">
+          {fmtTime(doneAt)}에 확인했어요
+          <button type="button" onClick={onCta}>{word ? `남긴 말 “${word}” 고치기` : "한마디 남기기"}</button>
+        </p>
+      )}
+    </div>
+    <p className="cta-print">확인은 공지방 링크에서 해 주세요</p>
     <p className="sign">{notice.sign}</p>
   </article>
 );
@@ -490,31 +546,63 @@ function Editor({ draft, setDraft, busy, onSave, onCancel }: {
   );
 }
 
-function ConfirmBox({ mine, myComment, onSubmit }: {
-  mine?: Confirmation; myComment?: string; onSubmit: (body: string) => Promise<void>;
-}) {
-  const [body, setBody] = useState("");
-  const [busy, setBusy] = useState(false);
-  if (mine) {
-    return (
-      <section className="panel confirm-box done" aria-label="확인 표시">
-        <h2>확인 완료 ✓</h2>
-        <p className="hint">{fmtTime(mine.confirmed_at)}에 확인했어요.{myComment ? ` 남긴 말: “${myComment}”` : ""}</p>
-      </section>
-    );
-  }
+const CheckMark = () => (
+  <svg className="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M5 12.5 L10 17.5 L19.5 7" />
+  </svg>
+);
+
+/** 화면 아래에서 올라오는 창 (바깥을 누르거나 Esc로 닫기) */
+function Sheet({ label, onClose, children }: { label: string; onClose: () => void; children: React.ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const close = useRef(onClose); close.current = onClose;
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") close.current(); };
+    document.addEventListener("keydown", onKey);
+    document.body.style.overflow = "hidden";
+    box.current?.focus();
+    return () => { document.removeEventListener("keydown", onKey); document.body.style.overflow = ""; before?.focus?.(); };
+  }, []);
   return (
-    <section className="panel confirm-box" aria-label="확인 표시">
-      <h2>공지 확인</h2>
-      <p className="hint">공지를 읽었으면 아래 버튼을 눌러 주세요. 확인 여부는 관리자에게만 보여요.</p>
-      <div className="field">
-        <label htmlFor="comment-body">관리자에게 한마디 (안 써도 돼요)</label>
-        <input id="comment-body" value={body} maxLength={500} placeholder="예) 참여할게요!" onChange={(e) => setBody(e.target.value)} />
+    <div className="sheet-back" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="sheet" role="dialog" aria-modal="true" aria-label={label} tabIndex={-1} ref={box}>
+        <button type="button" className="sheet-x" aria-label="닫기" onClick={onClose}>×</button>
+        {children}
       </div>
-      <button type="button" className="btn-primary w-full" disabled={busy} onClick={async () => {
-        setBusy(true); try { await onSubmit(body.trim() || "확인했습니다."); } finally { setBusy(false); }
-      }}>{busy ? "보내는 중…" : "확인했어요"}</button>
-    </section>
+    </div>
+  );
+}
+
+function DoneSheet({ sign, at, word, onSend, onClose }: {
+  sign: string; at?: string; word: string; onSend: (word: string) => Promise<void>; onClose: () => void;
+}) {
+  const [text, setText] = useState(word);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  return (
+    <Sheet label="확인 완료" onClose={onClose}>
+      <div className="seal" aria-hidden="true"><CheckMark /></div>
+      <h2 className="sheet-title">확인 완료!</h2>
+      <p className="sheet-hint">{sign}에게 전달됐어요.{at ? <><br />{fmtTime(at)}</> : null}</p>
+      <div className="word-chips">
+        {["참여할게요!", "고마워요!", "이번엔 어려워요"].map((w) => (
+          <button key={w} type="button" aria-pressed={text === w} onClick={() => setText(w)}>{w}</button>
+        ))}
+      </div>
+      <div className="field">
+        <label htmlFor="word">한마디 남기기 (안 써도 돼요)</label>
+        <input id="word" value={text} maxLength={500} placeholder="하고 싶은 말을 써 주세요" onChange={(e) => setText(e.target.value)} />
+      </div>
+      {error && <p className="error-text" role="alert">{error}</p>}
+      <div className="sheet-actions">
+        <button type="button" className="btn-ghost" onClick={onClose}>닫기</button>
+        <button type="button" className="btn-primary" disabled={busy || !text.trim() || text.trim() === word} onClick={async () => {
+          setBusy(true); setError("");
+          try { await onSend(text.trim()); } catch (e) { setError(errMsg(e, "전달하지 못했어요. 다시 눌러 주세요.")); setBusy(false); }
+        }}>{busy ? "보내는 중…" : "보내기"}</button>
+      </div>
+    </Sheet>
   );
 }
 

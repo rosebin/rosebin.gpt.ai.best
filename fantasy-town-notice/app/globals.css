@@ -681,5 +681,43 @@ body[data-role=guest] .masthead:before{content:"";display:block;background:url(/
 .image-overlay img{max-width:min(92vw,520px);max-height:72vh;border-radius:14px;box-shadow:0 12px 40px #0008;-webkit-touch-callout:default}
 .overlay-panel{position:fixed;bottom:12px;left:5%;width:90%;z-index:110}
 .overlay-panel textarea{width:100%;margin:10px 0}
-.confirm-box{text-align:center}.confirm-box .field{text-align:left}
-.confirm-box.done{background:#f1f8f3;border-color:#cfe6d7}.confirm-box.done h2{color:#1d6b45}
+/* 카드 가운데 확인 버튼: 한 번 누르면 바로 확인 */
+.cta-area{margin-top:22px}
+.card .cta{margin:0;min-height:58px;min-width:min(260px,100%);max-width:100%;display:inline-flex;align-items:center;justify-content:center;gap:9px;font-weight:800;font-size:1.08rem;word-break:keep-all;position:relative;overflow:hidden;-webkit-tap-highlight-color:transparent;transition:transform .12s,box-shadow .2s,filter .2s}
+.card .cta:not(:disabled):not(.done){animation:cta-glow 2.4s ease-in-out infinite}
+.card .cta:not(:disabled):not(.done)::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,#ffffffa6 50%,transparent 65%);transform:translateX(-120%);animation:cta-shine 3.6s ease-in-out infinite}
+.card .cta:not(:disabled):active{transform:scale(.96);filter:brightness(.95)}
+.card .cta:focus-visible{outline:3px solid #fff3cd;outline-offset:4px}
+.card .cta[aria-busy=true]{cursor:wait}
+.card .cta.done{background:linear-gradient(160deg,#d9f4e3,#8ed2a9);border-color:#e9fbf0;color:#0f4a2d;animation:pop .35s ease-out}
+.check{width:1.25em;height:1.25em;flex:none}
+.spin{width:18px;height:18px;border-radius:50%;border:3px solid #241a0833;border-top-color:#241a08;animation:spin .8s linear infinite}
+.cta-note{margin:12px 0 0;font-size:.88rem;font-weight:500;opacity:.95;word-break:keep-all}
+.cta-note button{display:block;margin:2px auto 0;min-height:44px;max-width:100%;padding:6px 12px;border:0;background:none;color:inherit;font-weight:700;text-decoration:underline;text-underline-offset:4px}
+.card .cta-print{display:none;margin:20px 0 0;font-size:.95rem;font-weight:700;color:var(--c-gold)}
+.card.exporting .cta-area{display:none}.card.exporting .cta-print{display:block}
+.actions.quiet{gap:0 2px}.actions.quiet button{flex:0 1 auto;min-width:0;min-height:44px;padding:8px clamp(4px,2vw,12px);white-space:nowrap;background:none;border:0;box-shadow:none;color:var(--ink-soft);font-size:clamp(.78rem,3.4vw,.9rem);font-weight:700}
+.sheet-back{position:fixed;inset:0;z-index:70;background:#1b1426a8;display:flex;align-items:flex-end;justify-content:center;animation:fade .2s ease-out}
+.sheet{position:relative;width:100%;max-width:480px;max-height:92dvh;overflow:auto;background:var(--panel);border-radius:28px 28px 0 0;padding:30px 20px calc(22px + env(safe-area-inset-bottom));text-align:center;outline:none;animation:rise .3s cubic-bezier(.2,.9,.3,1.15)}
+@media(min-width:560px){.sheet-back{align-items:center}.sheet{border-radius:28px}}
+.sheet .login-wrap{padding:0;border:0;box-shadow:none;background:none;text-align:left}
+.sheet-x{position:absolute;top:10px;right:10px;width:44px;height:44px;border:0;border-radius:50%;background:none;color:var(--ink-soft);font-size:26px;line-height:1}
+.sheet-title{margin:0 0 6px;font-size:1.45rem;font-weight:850;letter-spacing:-.03em;color:var(--ink)}
+.sheet>.sheet-title:nth-child(2){margin:0 40px 18px}
+.sheet-hint{margin:0 0 18px;color:var(--ink-soft);word-break:keep-all}
+.seal{width:84px;height:84px;margin:4px auto 14px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:36px;background:linear-gradient(160deg,#5cc489,#1f8a55);box-shadow:0 0 0 8px #d9f4e3,0 12px 26px #1f8a5540;animation:pop .45s cubic-bezier(.2,.9,.3,1.4)}
+.seal .check path{stroke-dasharray:24;animation:draw .5s .2s ease-out backwards}
+.word-chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:16px}
+.word-chips button{min-height:44px;padding:8px 16px;border-radius:999px;border:1px solid var(--line);background:var(--panel-2);color:var(--ink)}
+.word-chips button[aria-pressed=true]{background:#fbeecb;border-color:#d2a854}
+.sheet .field{text-align:left}.sheet .field input{font-size:16px;min-height:50px}
+.sheet-actions{display:flex;gap:10px}.sheet-actions button{flex:1;min-height:52px}
+.sheet .btn-primary:disabled{cursor:default}
+@keyframes cta-glow{50%{box-shadow:0 10px 26px #00000059,0 0 0 7px #f0dc9f33,0 0 30px #f0dc9f80}}
+@keyframes cta-shine{0%,55%{transform:translateX(-120%)}85%,100%{transform:translateX(120%)}}
+@keyframes spin{to{transform:rotate(1turn)}}
+@keyframes pop{from{transform:scale(.8)}}
+@keyframes rise{from{transform:translateY(60px);opacity:0}}
+@keyframes fade{from{opacity:0}}
+@keyframes draw{from{stroke-dashoffset:24}}
+@media(prefers-reduced-motion:reduce){.card .cta,.card .cta::after,.sheet,.sheet-back,.seal,.seal .check path{animation:none!important}}
